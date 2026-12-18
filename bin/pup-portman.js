@@ -15,6 +15,7 @@ process.stderr.on('error', () => {})
 
 async function main() {
   let exitCode = 0
+  /** @type {import('../src/cli/router.js').CliContext | { stdout: NodeJS.WriteStream, stderr: NodeJS.WriteStream, env: NodeJS.ProcessEnv }} */
   let ctx = { stdout: process.stdout, stderr: process.stderr, env: process.env }
   try {
     const platform = detectPlatform()

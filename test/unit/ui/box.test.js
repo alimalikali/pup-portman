@@ -25,6 +25,7 @@ test('box: ascii mode uses + and -', () => {
 
 test('box: ANSI in content does not break alignment', () => {
   const out = box(['\x1b[31mred\x1b[0m', 'plain'], {})
+  // eslint-disable-next-line no-control-regex
   const plain = out.split('\n').map((l) => l.replace(/\x1b\[[0-9;]*m/g, '').length)
   assert.equal(new Set(plain).size, 1)
 })

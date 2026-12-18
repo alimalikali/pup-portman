@@ -76,6 +76,7 @@ async function enrichFromProc(entries) {
  * uid -> username from /etc/passwd, read once per process.
  * @returns {Promise<Map<number, string>>}
  */
+/** @type {Map<number, string> | null} */
 let usersCache = null
 async function users() {
   if (usersCache) return usersCache

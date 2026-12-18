@@ -12,6 +12,7 @@ export function stripAnsi(s) {
 
 // C0 (except \n and \t) and C1 control chars, plus DEL. Includes ESC, so
 // OSC sequences (e.g. OSC 52 clipboard writes) lose their introducer too.
+// eslint-disable-next-line no-control-regex
 const CONTROL_REGEX = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g
 
 /**

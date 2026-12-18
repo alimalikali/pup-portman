@@ -37,6 +37,7 @@ export async function watch(parsed, ctx) {
 
   const startedAt = Date.now()
   let sawOccupied = false
+  /** @type {number} */
   let exitCode = EXIT_CODES.OK
 
   try {

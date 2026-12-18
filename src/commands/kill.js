@@ -22,16 +22,17 @@ export async function kill(parsed, ctx) {
   const force = parsed.flags.force === true
   const dryRun = parsed.flags['dry-run'] === true
 
-  const pidArgs = parsed.flags.pid
+  const pidArgs = typeof parsed.flags.pid === 'string' ? parsed.flags.pid : null
   if (pidArgs != null) return killByPid(pidArgs, { parsed, ctx, json, noColor, force, dryRun })
 
   const ports = expandPorts(parsed.positionals)
   if (ports.length === 0) throw new InvalidPortError(undefined, 'no port given')
 
   const color = createColor(shouldUseColor({ env: ctx.env, stream: ctx.stdout, disabled: noColor }))
+  /** @type {number} */
   let worst = EXIT_CODES.OK
   for (const port of ports) {
-    const code = await killOnePort(port, { parsed, ctx, json, color, force, dryRun })
+    const code = await killOnePort(port, { ctx, json, color, force, dryRun })
     if (code !== EXIT_CODES.OK && (worst === EXIT_CODES.OK || code > worst)) worst = code
   }
   return worst
@@ -39,11 +40,11 @@ export async function kill(parsed, ctx) {
 
 /**
  * @param {number} port
- * @param {{ parsed: import('../types/domain.js').ParsedArgs, ctx: import('../cli/router.js').CliContext, json: boolean, color: ReturnType<typeof createColor>, force: boolean, dryRun: boolean }} o
+ * @param {{ ctx: import('../cli/router.js').CliContext, json: boolean, color: ReturnType<typeof createColor>, force: boolean, dryRun: boolean }} o
  * @returns {Promise<number>}
  */
 async function killOnePort(port, o) {
-  const { parsed, ctx, json, color, force, dryRun } = o
+  const { ctx, json, color, force, dryRun } = o
   const processes = await ctx.adapter.findByPort(port)
   if (processes.length === 0) {
     if (json) {
