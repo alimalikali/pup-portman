@@ -13,9 +13,9 @@ test('getStoreDir: PUP_PORTMAN_HOME wins over everything', () => {
 })
 
 test('getStoreDir: XDG_CONFIG_HOME used when set', () => {
-  assert.equal(getStoreDir({ XDG_CONFIG_HOME: '/cfg' }), '/cfg/pup-portman')
+  assert.equal(getStoreDir({ XDG_CONFIG_HOME: '/cfg' }), join('/cfg', 'pup-portman'))
 })
 
 test('getStorePath: appends projects.json', () => {
-  assert.equal(getStorePath({ PUP_PORTMAN_HOME: '/p' }), '/p/projects.json')
+  assert.equal(getStorePath({ PUP_PORTMAN_HOME: '/p' }), join('/p', 'projects.json'))
 })
