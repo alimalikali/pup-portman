@@ -7,6 +7,10 @@ export interface ProcessInfo {
   family: 'ipv4' | 'ipv6' | 'both'
   user?: string
   startedAt?: string
+  /** Full command line, when the platform can read it. Display only. */
+  cmdline?: string
+  /** Socket inode (Linux), used to verify pid ownership against the kernel. */
+  inode?: number | null
 }
 
 export interface ProjectEntry {

@@ -26,7 +26,17 @@ export function confirm(message, opts = {}) {
   const hint = def ? '(Y/n)' : '(y/N)'
   return new Promise((resolve, reject) => {
     const rl = createInterface({ input, output, terminal: true })
+    let done = false
+    const finish = (/** @type {boolean} */ value) => {
+      if (done) return
+      done = true
+      opts.signal?.removeEventListener('abort', onAbort)
+      rl.close()
+      resolve(value)
+    }
     const onAbort = () => {
+      if (done) return
+      done = true
       rl.close()
       reject(new DOMException('Aborted', 'AbortError'))
     }
@@ -34,12 +44,18 @@ export function confirm(message, opts = {}) {
       if (opts.signal.aborted) { onAbort(); return }
       opts.signal.addEventListener('abort', onAbort, { once: true })
     }
-    rl.question(`${message} ${hint} `, (answer) => {
-      opts.signal?.removeEventListener('abort', onAbort)
-      rl.close()
-      const a = (answer ?? '').trim().toLowerCase()
-      if (a === '') return resolve(def)
-      resolve(a === 'y' || a === 'yes')
-    })
+    // Ctrl-D closes the interface without firing the question callback.
+    rl.on('close', () => finish(def))
+    const ask = () => {
+      rl.question(`${message} ${hint} `, (answer) => {
+        const a = (answer ?? '').trim().toLowerCase()
+        if (a === '') return finish(def)
+        if (a === 'y' || a === 'yes') return finish(true)
+        if (a === 'n' || a === 'no') return finish(false)
+        output.write('please answer y or n\n')
+        ask()
+      })
+    }
+    ask()
   })
 }

@@ -65,14 +65,32 @@ test('--no-color sets boolean flag', () => {
 })
 
 test('-y short flag => yes', () => {
-  const r = parseArgv(['kill', '3000', '-y'])
+  const r = parseArgv(['3000', '-y'])
   assert.equal(r.flags.yes, true)
 })
 
 test('clustered short -yf => yes + force', () => {
-  const r = parseArgv(['kill', '3000', '-yf'])
+  const r = parseArgv(['3000', '-yf'])
   assert.equal(r.flags.yes, true)
   assert.equal(r.flags.force, true)
+})
+
+test('inspect/kill accept multiple port positionals', () => {
+  assert.deepEqual(parseArgv(['3000', '5173']).positionals, ['3000', '5173'])
+  assert.deepEqual(parseArgv(['kill', '3000', '5173', '8080-8082']).positionals, ['3000', '5173', '8080-8082'])
+})
+
+test('kill --pid takes pids and rejects port positionals', () => {
+  const r = parseArgv(['kill', '--pid', '1234,5678'])
+  assert.equal(r.flags.pid, '1234,5678')
+  assert.throws(() => parseArgv(['kill', '3000', '--pid', '1234']), (err) => err.code === 'ERR_INVALID_ARGUMENTS')
+  assert.throws(() => parseArgv(['kill', '--pid', 'abc']), (err) => err.code === 'ERR_INVALID_ARGUMENTS')
+})
+
+test('--dry-run accepted by inspect and kill only', () => {
+  assert.equal(parseArgv(['3000', '--dry-run']).flags['dry-run'], true)
+  assert.equal(parseArgv(['kill', '3000', '--dry-run']).flags['dry-run'], true)
+  assert.throws(() => parseArgv(['list', '--dry-run']), (err) => err.code === 'ERR_INVALID_ARGUMENTS')
 })
 
 test('--key=value style', () => {
@@ -93,8 +111,9 @@ test('rejects unknown flags without consuming arguments', () => {
   assert.throws(() => parseArgv(['kill', '3000', '--froce']), (err) => err.code === 'ERR_INVALID_ARGUMENTS')
 })
 
-test('rejects extra positional arguments', () => {
-  assert.throws(() => parseArgv(['kill', '3000', 'unexpected']), (err) => err.code === 'ERR_INVALID_ARGUMENTS')
+test('rejects extra positional arguments on fixed-arity verbs', () => {
+  assert.throws(() => parseArgv(['watch', '3000', 'unexpected']), (err) => err.code === 'ERR_INVALID_ARGUMENTS')
+  assert.throws(() => parseArgv(['save', '3000']), (err) => err.code === 'ERR_INVALID_ARGUMENTS')
 })
 
 test('rejects unsupported command flags', () => {

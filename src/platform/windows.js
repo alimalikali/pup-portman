@@ -1,5 +1,5 @@
 import { parseNetstat } from './parsers/netstat.js'
-import { parseTasklist } from './parsers/tasklist.js'
+import { parseTasklistAll } from './parsers/tasklist.js'
 
 /**
  * Build a Windows PlatformAdapter backed by `netstat` + `tasklist`.
@@ -11,45 +11,46 @@ export function createWindowsAdapter(exec) {
   return {
     name: 'win',
     async findByPort(port) {
-      const { stdout } = await exec('netstat', ['-ano'], { allowFailure: true })
-      const rows = parseNetstat(stdout, { port })
-      return enrichWithTasklist(exec, rows)
+      const [{ stdout }, images] = await Promise.all([
+        exec('netstat', ['-ano']),
+        tasklistImages(exec)
+      ])
+      return enrich(parseNetstat(stdout, { port }), images)
     },
     async listAll() {
-      const { stdout } = await exec('netstat', ['-ano'], { allowFailure: true })
-      const rows = parseNetstat(stdout)
-      return enrichWithTasklist(exec, rows)
+      const [{ stdout }, images] = await Promise.all([
+        exec('netstat', ['-ano']),
+        tasklistImages(exec)
+      ])
+      return enrich(parseNetstat(stdout), images)
     }
   }
 }
 
 /**
- * Look up the image name for each unique pid via `tasklist /FI "PID eq <pid>"`.
- * Cached per call to avoid duplicate process lookups.
+ * One `tasklist /FO CSV /NH` call for every process, instead of one per PID.
+ * Best-effort: image names are display-only, so failure yields an empty map.
  *
  * @param {import('../types/platform.js').ExecFn} exec
- * @param {import('../types/domain.js').ProcessInfo[]} rows
+ * @returns {Promise<Map<number, string>>}
  */
-async function enrichWithTasklist(exec, rows) {
-  /** @type {Map<number, string>} */
-  const cache = new Map()
-  /** @type {Set<number>} */
-  const uniquePids = new Set()
-  for (const row of rows) {
-    if (typeof row.pid === 'number' && row.pid > 0) uniquePids.add(row.pid)
+async function tasklistImages(exec) {
+  try {
+    const { stdout } = await exec('tasklist', ['/FO', 'CSV', '/NH'], { allowExitCodes: [0, 1] })
+    return parseTasklistAll(stdout)
+  } catch (_) {
+    return new Map()
   }
+}
 
-  await Promise.all([...uniquePids].map(async (pid) => {
-    try {
-      const { stdout } = await exec('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { allowFailure: true })
-      const parsed = parseTasklist(stdout)
-      if (parsed) cache.set(pid, parsed.image)
-    } catch (_) { /* ignore */ }
-  }))
-
+/**
+ * @param {import('../types/domain.js').ProcessInfo[]} rows
+ * @param {Map<number, string>} images
+ */
+function enrich(rows, images) {
   for (const r of rows) {
-    if (r.pid != null && r.command === 'unknown' && cache.has(r.pid)) {
-      r.command = /** @type {string} */ (cache.get(r.pid))
+    if (r.pid != null && r.command === 'unknown' && images.has(r.pid)) {
+      r.command = /** @type {string} */ (images.get(r.pid))
     }
   }
   return rows

@@ -1,3 +1,5 @@
+import { extractPortFromAddress, mergeFamilies } from './shared.js'
+
 /**
  * Parse `netstat -ano` (Windows) output.
  * Pure function — no I/O, no throws.
@@ -62,34 +64,4 @@ export function parseNetstat(stdout, opts = {}) {
     })
   }
   return mergeFamilies(out)
-}
-
-/**
- * @param {string} addr e.g. "0.0.0.0:3000", "[::]:3000", "127.0.0.1:5939"
- * @returns {number | null}
- */
-function extractPortFromAddress(addr) {
-  if (!addr) return null
-  const idx = addr.lastIndexOf(':')
-  if (idx === -1) return null
-  const portStr = addr.slice(idx + 1)
-  const port = Number.parseInt(portStr, 10)
-  return Number.isInteger(port) && port > 0 && port <= 65535 ? port : null
-}
-
-/**
- * @param {import('../../types/domain.js').ProcessInfo[]} entries
- */
-function mergeFamilies(entries) {
-  const map = new Map()
-  for (const e of entries) {
-    const key = `${e.pid}|${e.port}|${e.protocol}`
-    const existing = map.get(key)
-    if (!existing) {
-      map.set(key, { ...e })
-      continue
-    }
-    if (existing.family !== e.family) existing.family = 'both'
-  }
-  return Array.from(map.values())
 }

@@ -27,6 +27,25 @@ export function parseTasklist(stdout) {
 }
 
 /**
+ * Parse full `tasklist /FO CSV /NH` output into pid -> image name.
+ * @param {string} stdout
+ * @returns {Map<number, string>}
+ */
+export function parseTasklistAll(stdout) {
+  /** @type {Map<number, string>} */
+  const map = new Map()
+  if (typeof stdout !== 'string' || stdout.length === 0) return map
+  for (const line of stdout.split(/\r?\n/)) {
+    if (line.trim().length === 0) continue
+    const fields = parseCsvLine(line)
+    if (fields.length < 2) continue
+    const pid = Number.parseInt(fields[1], 10)
+    if (Number.isInteger(pid) && pid > 0) map.set(pid, stripExeSuffix(fields[0]))
+  }
+  return map
+}
+
+/**
  * @param {string} line
  * @returns {string[]}
  */

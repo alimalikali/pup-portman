@@ -1,5 +1,7 @@
 import { color as defaultColor } from './color.js'
 import { renderTable } from './table.js'
+import { box } from './box.js'
+import { sanitizeText, truncate, visibleWidth } from '../utils/string.js'
 
 /**
  * @typedef {import('../types/domain.js').ProcessInfo} ProcessInfo
@@ -7,69 +9,82 @@ import { renderTable } from './table.js'
  */
 
 /**
- * Render a single process detail block (used by the inspect command).
+ * Render a single process detail card (used by the inspect command).
+ * Process names and users are attacker-controlled, so they are sanitized.
  * @param {ProcessInfo} p
- * @param {{ color?: typeof defaultColor }} [opts]
+ * @param {{ color?: typeof defaultColor, savedName?: string, ascii?: boolean }} [opts]
  */
 export function formatProcessBlock(p, opts = {}) {
   const c = opts.color ?? defaultColor
-  const lines = [
-    `  ${c.yellow('●')} port ${c.bold(String(p.port))}`,
-    `    process   ${p.command}`,
-    `    pid       ${p.pid ?? c.yellow('unavailable (try elevated privileges)')}`,
-    `    protocol  ${p.protocol}/${p.family}`
+  const unknown = p.pid == null
+  const status = unknown
+    ? c.yellow('● occupied') + c.dim(' · owner hidden')
+    : c.green('● listening')
+  const saved = opts.savedName ? c.cyan(sanitizeText(opts.savedName)) : ''
+
+  const kv = [
+    ['process', sanitizeText(p.command)],
+    ['pid', unknown ? c.yellow('unavailable (try elevated privileges)') : String(p.pid)],
+    ['user', p.user ? sanitizeText(p.user) : c.dim('—')],
+    ['proto', `${p.protocol} · ${p.family}`],
+    ...(p.cmdline ? [['cmd', truncate(sanitizeText(p.cmdline), 60)]] : [])
   ]
-  if (p.user) lines.push(`    user      ${p.user}`)
-  return lines.join('\n')
+  const labelWidth = Math.max(...kv.map(([k]) => k.length))
+
+  const right = saved ? `  ${c.dim('name')} ${saved}` : ''
+  const lines = [
+    `${status}${right}`,
+    '',
+    ...kv.map(([k, v]) => `${c.dim(k.padEnd(labelWidth))}  ${v}`)
+  ]
+  return box(lines, { title: c.bold(`PORT ${p.port}`), ascii: opts.ascii })
 }
 
 /**
- * Render the `list` table.
+ * Render the `list` table, sorted by port, inside a frame.
  * @param {ProcessInfo[]} occupied
  * @param {ProjectEntry[]} saved
- * @param {{ color?: typeof defaultColor }} [opts]
+ * @param {{ color?: typeof defaultColor, maxCommandWidth?: number, ascii?: boolean }} [opts]
  * @returns {string}
  */
 export function formatList(occupied, saved, opts = {}) {
   const c = opts.color ?? defaultColor
+  const maxCmd = opts.maxCommandWidth ?? 24
   const occupiedPorts = new Set(occupied.map((p) => p.port))
+  const sorted = [...occupied].sort((a, b) => a.port - b.port || String(a.pid).localeCompare(String(b.pid)))
 
   const rows = []
-  for (const p of occupied) {
+  for (const p of sorted) {
     const savedEntry = saved.find((e) => e.port === p.port)
-    const label = savedEntry ? c.cyan(savedEntry.name) : c.dim('—')
+    const unknown = p.pid == null
     rows.push([
-      c.yellow('●'),
-      String(p.port),
-      p.command,
-      p.pid == null ? c.yellow('unknown') : String(p.pid),
-      label
+      unknown ? c.yellow('●') : c.green('●'),
+      c.bold(String(p.port)),
+      unknown ? c.yellow('unknown') : truncate(sanitizeText(p.command), maxCmd),
+      unknown ? c.yellow('?') : String(p.pid),
+      p.user ? c.dim(sanitizeText(p.user)) : c.dim(''),
+      savedEntry ? c.cyan(sanitizeText(savedEntry.name)) : c.dim('')
     ])
   }
-  for (const e of saved) {
-    if (occupiedPorts.has(e.port)) continue
-    rows.push([
-      c.green('○'),
-      String(e.port),
-      c.dim('— free —'),
-      '',
-      c.cyan(e.name)
-    ])
+  for (const e of saved.filter((x) => !occupiedPorts.has(x.port)).sort((a, b) => a.port - b.port)) {
+    rows.push([c.blue('○'), String(e.port), c.dim('— free —'), c.dim(''), c.dim(''), c.cyan(sanitizeText(e.name))])
   }
 
   if (rows.length === 0) {
-    return c.dim('  no listening ports detected')
+    return box([c.dim('no listening ports detected'), c.dim('run a server, then `pup-portman list` again')], {
+      title: c.bold('PORTS'), ascii: opts.ascii
+    })
   }
 
-  const table = renderTable(
-    ['', 'PORT', 'PROCESS', 'PID', 'NAME'],
-    rows,
-    { headerTransform: (h) => c.dim(h) }
-  )
-  return table
-    .split('\n')
-    .map((l) => '  ' + l)
-    .join('\n')
+  const table = renderTable(['', 'PORT', 'PROCESS', 'PID', 'USER', 'NAME'], rows, {
+    headerTransform: (h) => c.dim(h)
+  })
+  const legend = `${c.green('●')} ${c.dim('owned')}   ${c.yellow('●')} ${c.dim('pid hidden')}   ${c.blue('○')} ${c.dim('saved, free')}`
+  const count = c.dim(`${occupied.length} listening · ${saved.length} saved`)
+  const sep = c.dim('─'.repeat(Math.max(visibleWidth(count) + 10, 30)))
+  return box([...table.split('\n'), sep, `${legend}    ${count}`], {
+    title: c.bold('PORTS'), ascii: opts.ascii
+  })
 }
 
 /**
@@ -82,7 +97,9 @@ export function formatProjects(entries, opts = {}) {
   if (entries.length === 0) {
     return c.dim('  no saved projects yet — use `pup-portman save <port> <name>` to add one')
   }
-  const rows = entries.map((e) => [String(e.port), c.cyan(e.name), c.dim(formatRelativeTime(e.savedAt))])
+  const rows = [...entries]
+    .sort((a, b) => a.port - b.port)
+    .map((e) => [String(e.port), c.cyan(sanitizeText(e.name)), c.dim(formatRelativeTime(e.savedAt))])
   return renderTable(['PORT', 'NAME', 'SAVED'], rows, { headerTransform: (h) => c.dim(h) })
     .split('\n')
     .map((l) => '  ' + l)

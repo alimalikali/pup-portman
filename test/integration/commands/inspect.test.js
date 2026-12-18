@@ -12,7 +12,7 @@ test('inspect: empty port throws PortNotFoundError', async () => {
 test('inspect --json with no process emits occupied=false', async () => {
   const ctx = makeCtx({ adapter: { name: 'linux', findByPort: async () => [], listAll: async () => [] } })
   const code = await inspect(parseArgv(['3000', '--json']), ctx)
-  assert.equal(code, 0)
+  assert.equal(code, 3)
   const out = JSON.parse(/** @type {any} */ (ctx.stdout).text)
   assert.equal(out.occupied, false)
 })

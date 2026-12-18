@@ -25,7 +25,7 @@ const CODES = {
 export function shouldUseColor({ env = process.env, stream = process.stdout, disabled = false } = {}) {
   if (disabled) return false
   if (env.NO_COLOR != null && env.NO_COLOR !== '') return false
-  if (envBool(env.FORCE_COLOR)) return true
+  if (env.FORCE_COLOR != null && env.FORCE_COLOR !== '') return envBool(env.FORCE_COLOR)
   if (isCI(env)) return false
   return isTTY(stream)
 }
