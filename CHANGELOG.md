@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
+
+
+
 ### Security
 
 - Linux: verify every PID reported by `ss` against the socket inode in `/proc/<pid>/fd` before it can be signalled; a crafted process name can no longer redirect a kill to another PID.
@@ -31,6 +36,9 @@ All notable changes to this project will be documented in this file. Format foll
 ### Changed
 
 - `engines` is now `>=22` (the test runner's glob support requires it).
+
+## [0.2.0]
+
 
 ### Added
 
