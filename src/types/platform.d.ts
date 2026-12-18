@@ -13,8 +13,9 @@ export interface ExecResult {
 }
 
 export interface ExecOptions {
+  /** Exit codes treated as success (stdout returned, no throw). */
+  allowExitCodes?: number[]
   timeoutMs?: number
-  allowFailure?: boolean
   signal?: AbortSignal
   cwd?: string
   env?: NodeJS.ProcessEnv

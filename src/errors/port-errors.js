@@ -26,15 +26,3 @@ export class PortNotFoundError extends PortmanError {
     })
   }
 }
-
-export class PortInUseError extends PortmanError {
-  /** @param {number} port */
-  constructor(port) {
-    super(`Port ${port} is in use`, {
-      code: 'ERR_PORT_IN_USE',
-      exitCode: EXIT_CODES.GENERAL,
-      userMessage: `Port ${port} is in use.`,
-      details: { port }
-    })
-  }
-}

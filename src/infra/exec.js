@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { ExecError, ExecTimeoutError } from '../errors/exec-errors.js'
 import { ToolNotFoundError } from '../errors/platform-errors.js'
-import { EXEC_DEFAULT_TIMEOUT_MS } from '../constants/defaults.js'
+import { EXEC_DEFAULT_TIMEOUT_MS, TRUSTED_TOOL_DIRS } from '../constants/defaults.js'
 
 /**
  * The single chokepoint for all shell calls in pup-portman. Always uses
@@ -27,14 +28,14 @@ export function runCommand(file, args, opts = {}) {
   }
 
   const timeoutMs = opts.timeoutMs ?? EXEC_DEFAULT_TIMEOUT_MS
-  const allowFailure = Boolean(opts.allowFailure)
+  const allowExitCodes = Array.isArray(opts.allowExitCodes) ? opts.allowExitCodes : []
 
   return new Promise((resolve, reject) => {
     let settled = false
     /** @type {NodeJS.Timeout | null} */
     let timer = null
 
-    const child = execFile(file, args, {
+    const child = execFile(resolveToolPath(file), args, {
       timeout: 0,
       maxBuffer: 16 * 1024 * 1024,
       windowsHide: true,
@@ -50,15 +51,16 @@ export function runCommand(file, args, opts = {}) {
       const errOut = typeof stderr === 'string' ? stderr : (/** @type {Buffer} */ (stderr)).toString('utf8')
 
       if (err) {
-        // ENOENT means the binary itself was missing.
-        if (/** @type {NodeJS.ErrnoException} */ (err).code === 'ENOENT') {
+        // ENOENT means the binary itself was missing (not a bad cwd).
+        const errno = /** @type {NodeJS.ErrnoException} */ (err)
+        if (errno.code === 'ENOENT' && !opts.cwd) {
           reject(new ToolNotFoundError(file))
           return
         }
         const exitCode = typeof /** @type {{code?: number}} */ (err).code === 'number'
           ? /** @type {{code: number}} */ (err).code
           : null
-        if (allowFailure) {
+        if (exitCode != null && allowExitCodes.includes(exitCode)) {
           resolve({ stdout: out, stderr: errOut, code: exitCode })
           return
         }
@@ -97,6 +99,20 @@ export function runCommand(file, args, opts = {}) {
       }, timeoutMs)
     }
   })
+}
+
+/**
+ * When running as root, PATH may be attacker-controlled (sudo -E, env_keep),
+ * so a planted `ss`/`lsof`/`taskkill` would execute as root. Resolve known
+ * helpers to their absolute path in that case; otherwise leave PATH lookup.
+ *
+ * @param {string} file
+ * @returns {string}
+ */
+function resolveToolPath(file) {
+  if (typeof process.geteuid !== 'function' || process.geteuid() !== 0) return file
+  const candidates = TRUSTED_TOOL_DIRS.map((dir) => `${dir}/${file}`)
+  return candidates.find((p) => existsSync(p)) ?? file
 }
 
 export const defaultExec = runCommand

@@ -1,5 +1,6 @@
 import { color as defaultColor } from './color.js'
 import { renderTable } from './table.js'
+import { sanitizeText, truncate } from '../utils/string.js'
 
 /**
  * @typedef {import('../types/domain.js').ProcessInfo} ProcessInfo
@@ -8,57 +9,62 @@ import { renderTable } from './table.js'
 
 /**
  * Render a single process detail block (used by the inspect command).
+ * Process names and users are attacker-controlled, so they are sanitized.
  * @param {ProcessInfo} p
- * @param {{ color?: typeof defaultColor }} [opts]
+ * @param {{ color?: typeof defaultColor, savedName?: string }} [opts]
  */
 export function formatProcessBlock(p, opts = {}) {
   const c = opts.color ?? defaultColor
+  const label = opts.savedName ? ` ${c.cyan(`(${sanitizeText(opts.savedName)})`)}` : ''
   const lines = [
-    `  ${c.yellow('●')} port ${c.bold(String(p.port))}`,
-    `    process   ${p.command}`,
+    `  ${c.yellow('●')} port ${c.bold(String(p.port))}${label}`,
+    `    process   ${sanitizeText(p.command)}`,
     `    pid       ${p.pid ?? c.yellow('unavailable (try elevated privileges)')}`,
     `    protocol  ${p.protocol}/${p.family}`
   ]
-  if (p.user) lines.push(`    user      ${p.user}`)
+  if (p.user) lines.push(`    user      ${sanitizeText(p.user)}`)
+  if (p.cmdline) lines.push(`    cmd       ${sanitizeText(p.cmdline)}`)
   return lines.join('\n')
 }
 
 /**
- * Render the `list` table.
+ * Render the `list` table, sorted by port.
  * @param {ProcessInfo[]} occupied
  * @param {ProjectEntry[]} saved
- * @param {{ color?: typeof defaultColor }} [opts]
+ * @param {{ color?: typeof defaultColor, maxCommandWidth?: number }} [opts]
  * @returns {string}
  */
 export function formatList(occupied, saved, opts = {}) {
   const c = opts.color ?? defaultColor
+  const maxCmd = opts.maxCommandWidth ?? 24
   const occupiedPorts = new Set(occupied.map((p) => p.port))
+  const sorted = [...occupied].sort((a, b) => a.port - b.port || String(a.pid).localeCompare(String(b.pid)))
 
   const rows = []
-  for (const p of occupied) {
+  for (const p of sorted) {
     const savedEntry = saved.find((e) => e.port === p.port)
-    const label = savedEntry ? c.cyan(savedEntry.name) : c.dim('—')
+    const label = savedEntry ? c.cyan(sanitizeText(savedEntry.name)) : c.dim('—')
     rows.push([
       c.yellow('●'),
       String(p.port),
-      p.command,
+      truncate(sanitizeText(p.command), maxCmd),
       p.pid == null ? c.yellow('unknown') : String(p.pid),
       label
     ])
   }
-  for (const e of saved) {
-    if (occupiedPorts.has(e.port)) continue
+  const freeSaved = saved.filter((e) => !occupiedPorts.has(e.port)).sort((a, b) => a.port - b.port)
+  for (const e of freeSaved) {
     rows.push([
       c.green('○'),
       String(e.port),
       c.dim('— free —'),
       '',
-      c.cyan(e.name)
+      c.cyan(sanitizeText(e.name))
     ])
   }
 
   if (rows.length === 0) {
-    return c.dim('  no listening ports detected')
+    return c.dim('  no listening ports detected') + '\n' + c.dim('  (run a server, then `pup-portman list` again)')
   }
 
   const table = renderTable(
@@ -66,10 +72,8 @@ export function formatList(occupied, saved, opts = {}) {
     rows,
     { headerTransform: (h) => c.dim(h) }
   )
-  return table
-    .split('\n')
-    .map((l) => '  ' + l)
-    .join('\n')
+  const legend = c.dim('  ● listening    ○ saved, free')
+  return table.split('\n').map((l) => '  ' + l).join('\n') + '\n' + legend
 }
 
 /**
@@ -82,7 +86,9 @@ export function formatProjects(entries, opts = {}) {
   if (entries.length === 0) {
     return c.dim('  no saved projects yet — use `pup-portman save <port> <name>` to add one')
   }
-  const rows = entries.map((e) => [String(e.port), c.cyan(e.name), c.dim(formatRelativeTime(e.savedAt))])
+  const rows = [...entries]
+    .sort((a, b) => a.port - b.port)
+    .map((e) => [String(e.port), c.cyan(sanitizeText(e.name)), c.dim(formatRelativeTime(e.savedAt))])
   return renderTable(['PORT', 'NAME', 'SAVED'], rows, { headerTransform: (h) => c.dim(h) })
     .split('\n')
     .map((l) => '  ' + l)

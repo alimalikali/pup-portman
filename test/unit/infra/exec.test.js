@@ -24,8 +24,8 @@ test('runCommand: throws ExecError on non-zero exit', async () => {
   )
 })
 
-test('runCommand: allowFailure returns code instead of throwing', async () => {
-  const r = await runCommand(process.execPath, ['-e', 'process.exit(7)'], { allowFailure: true })
+test('runCommand: allowExitCodes returns code instead of throwing', async () => {
+  const r = await runCommand(process.execPath, ['-e', 'process.exit(7)'], { allowExitCodes: [7] })
   assert.equal(r.code, 7)
 })
 

@@ -2,6 +2,7 @@ import { GRACEFUL_SIGNAL, FORCE_SIGNAL } from '../constants/signals.js'
 import { KILL_GRACE_MS } from '../constants/defaults.js'
 import { sleep } from '../utils/promise.js'
 import { PermissionDeniedError } from '../errors/permission-errors.js'
+import { processStartTime } from '../platform/kernel.js'
 
 /**
  * Kill a process. POSIX: SIGTERM, wait graceMs, escalate to SIGKILL if still alive.
@@ -28,6 +29,10 @@ export async function killProcess(pid, opts) {
     return killWindows(pid, opts.exec, force)
   }
 
+  // Identity token: proves a PID still belongs to the process we discovered,
+  // so a recycled PID is never SIGKILLed after the grace window.
+  const identity = await processStartTime(pid, opts.platform)
+
   // POSIX: SIGTERM (or SIGKILL if force), then escalate if still alive.
   const initial = force ? FORCE_SIGNAL : GRACEFUL_SIGNAL
   try {
@@ -46,6 +51,11 @@ export async function killProcess(pid, opts) {
       return { pid, killed: true, escalated: false, signal: GRACEFUL_SIGNAL }
     }
     await sleep(50, { signal: opts.signal })
+  }
+
+  // PID was reused while we waited? Then our target is gone; never escalate.
+  if (identity != null && await processStartTime(pid, opts.platform) !== identity) {
+    return { pid, killed: true, escalated: false, signal: GRACEFUL_SIGNAL }
   }
 
   // Escalate.
@@ -99,7 +109,7 @@ function handlePosixKillError(err, pid, signal) {
 async function killWindows(pid, exec, force) {
   const args = ['/PID', String(pid)]
   if (force) args.push('/F')
-  const r = await exec('taskkill', args, { allowFailure: true })
+  const r = await exec('taskkill', args, { allowExitCodes: [0, 1, 128] })
   if (r.code === 0) {
     return { pid, killed: true, escalated: false, signal: force ? -1 : 0 }
   }

@@ -14,7 +14,7 @@ import { createColor, shouldUseColor } from '../ui/color.js'
  * @property {import('../types/platform.js').ExecFn} exec
  * @property {import('../platform/contract.js').PlatformAdapter} adapter
  * @property {import('../infra/store.js').ProjectStore} store
- * @property {(message: string, opts?: any) => Promise<boolean>} prompt
+ * @property {(message: string, opts?: { default?: boolean, assumeYes?: boolean, input?: NodeJS.ReadStream, output?: NodeJS.WriteStream, signal?: AbortSignal }) => Promise<boolean>} prompt
  * @property {import('../types/domain.js').PlatformTag} platform
  */
 

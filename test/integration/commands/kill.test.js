@@ -12,7 +12,7 @@ test('kill: no process on port throws PortNotFoundError (text mode)', async () =
 test('kill --json with no process emits notFound=true', async () => {
   const ctx = makeCtx({ adapter: { name: 'linux', findByPort: async () => [], listAll: async () => [] } })
   const code = await kill(parseArgv(['kill', '3000', '--json']), ctx)
-  assert.equal(code, 0)
+  assert.equal(code, 3)
   const out = JSON.parse(/** @type {any} */ (ctx.stdout).text)
   assert.equal(out.notFound, true)
 })

@@ -1,3 +1,5 @@
+import { mergeFamilies } from './shared.js'
+
 /**
  * Parse `lsof -i -P -n` (or `lsof -i :<port> -P -n`) output.
  * Pure function — no I/O, no throws.
@@ -76,24 +78,4 @@ function extractPortFromLsofName(name) {
   const portStr = justAddr.slice(idx + 1).trim()
   const port = Number.parseInt(portStr, 10)
   return Number.isInteger(port) && port > 0 && port <= 65535 ? port : null
-}
-
-/**
- * Collapse duplicate (pid, port, protocol) entries that differ only by family
- * into a single entry with family=both.
- * @param {import('../../types/domain.js').ProcessInfo[]} entries
- * @returns {import('../../types/domain.js').ProcessInfo[]}
- */
-function mergeFamilies(entries) {
-  const map = new Map()
-  for (const e of entries) {
-    const key = `${e.pid}|${e.port}|${e.protocol}`
-    const existing = map.get(key)
-    if (!existing) {
-      map.set(key, { ...e })
-      continue
-    }
-    if (existing.family !== e.family) existing.family = 'both'
-  }
-  return Array.from(map.values())
 }

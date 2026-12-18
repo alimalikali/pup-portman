@@ -1,5 +1,7 @@
 export const WATCH_INTERVAL_MS = 500
-export const WATCH_MAX_TICKS = Infinity
+export const WATCH_MIN_INTERVAL_MS = 50
+/** Searched in order when running as root, so PATH cannot pick the binary. */
+export const TRUSTED_TOOL_DIRS = ['/usr/sbin', '/sbin', '/usr/bin', '/bin', '/usr/local/bin']
 export const PORT_MIN = 1
 export const PORT_MAX = 65535
 export const PRIVILEGED_PORT_MAX = 1023

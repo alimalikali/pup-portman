@@ -12,15 +12,3 @@ export class PermissionDeniedError extends PortmanError {
     })
   }
 }
-
-export class NotOwnerError extends PortmanError {
-  /** @param {number} pid @param {Record<string, unknown>} [details] */
-  constructor(pid, details = {}) {
-    super(`Not owner of pid ${pid}`, {
-      code: 'ERR_NOT_OWNER',
-      exitCode: EXIT_CODES.PERMISSION,
-      userMessage: `You do not own process ${pid}. Re-run with sudo or pass --force to attempt anyway.`,
-      details: { pid, ...details }
-    })
-  }
-}

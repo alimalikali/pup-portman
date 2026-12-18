@@ -10,6 +10,20 @@ export function stripAnsi(s) {
   return s.replace(ANSI_REGEX, '')
 }
 
+// C0 (except \n and \t) and C1 control chars, plus DEL. Includes ESC, so
+// OSC sequences (e.g. OSC 52 clipboard writes) lose their introducer too.
+const CONTROL_REGEX = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g
+
+/**
+ * Remove terminal control characters from untrusted text (process names,
+ * usernames, saved project names) before printing. Keeps \n and \t.
+ * @param {string} s
+ * @returns {string}
+ */
+export function sanitizeText(s) {
+  return String(s).replace(CONTROL_REGEX, '')
+}
+
 /**
  * Visible width of a string (ANSI-aware). Does not handle CJK width.
  * @param {string} s

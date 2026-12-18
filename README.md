@@ -11,15 +11,16 @@ Stop googling `lsof -i :3000` every day.
 
 ```sh
 $ pup-portman 3000
-  ● port 3000
-    process   node (v20.11.0)
+  ● port 3000 (web)
+    process   node
     pid       48291
-    cmd       next dev
-    started   4m ago
+    protocol  tcp/ipv4
+    cmd       node next dev --port 3000
 
-  kill this process? (y/N) y
+  kill pid 48291 on port 3000? (y/N) y
 
-  ✓ killed pid 48291 — port 3000 is free
+  ✓ killed pid 48291
+  port 3000 is free.
 ```
 
 ## Install
@@ -30,14 +31,14 @@ npm install -g pup-portman
 
 The package and the installed binary share the same name: `pup-portman`.
 
-Requires Node.js 16 or higher. Works on macOS, Linux, and Windows.
+Requires Node.js 22 or higher. Works on macOS, Linux, and Windows.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `pup-portman <port>` | Show what's on a port; prompt to kill |
-| `pup-portman kill <port>` | Kill the process on a port immediately |
+| `pup-portman <ports...>` | Show what's on ports; prompt to kill (`3000`, `3000,5173`, `3000-3010`) |
+| `pup-portman kill <ports...>` | Kill processes on ports immediately (or `--pid`) |
 | `pup-portman list` | Show all occupied ports + your saved ports |
 | `pup-portman watch <port>` | Wait for a port to become free; beep when it does |
 | `pup-portman save <port> <name>` | Name a port for a project |
@@ -54,7 +55,9 @@ Requires Node.js 16 or higher. Works on macOS, Linux, and Windows.
 | `--no-color` | Disable ANSI colors (also honors `NO_COLOR` env var) |
 | `--no-beep` | Disable terminal bell on `watch` |
 | `--interval <ms>` | Set the `watch` polling interval (minimum 50ms) |
-| `--yes`, `-y` | Skip confirmation prompts |
+| `--yes`, `-y` | Skip confirmation prompts (`<port>` only) |
+| `--dry-run` | Show what would be killed, do nothing (`kill`, `<port>`) |
+| `--pid <pids>` | Kill by pid instead of port (`kill`) |
 | `--force` | Send SIGKILL immediately, skip graceful SIGTERM |
 
 ## Scriptable output
@@ -63,10 +66,13 @@ Every command supports `--json`:
 
 ```sh
 $ pup-portman list --json
-[
-  { "port": 3000, "pid": 48291, "command": "node", "protocol": "tcp", "family": "ipv4" },
-  { "port": 5432, "pid": 1042, "command": "postgres", "protocol": "tcp", "family": "ipv4" }
-]
+{
+  "occupied": [
+    { "port": 3000, "pid": 48291, "command": "node", "protocol": "tcp", "family": "ipv4" },
+    { "port": 5432, "pid": 1042, "command": "postgres", "protocol": "tcp", "family": "ipv4" }
+  ],
+  "saved": [{ "port": 3000, "name": "web", "savedAt": "2026-12-19T10:00:00.000Z" }]
+}
 ```
 
 Destructive commands validate every flag and argument before doing work. After
@@ -83,13 +89,15 @@ simultaneous `save` and `forget` commands cannot overwrite each other.
 | Code | Meaning |
 |---|---|
 | 0 | Success |
+| 1 | General error (e.g. port still occupied after kill) |
 | 2 | Usage error (bad arguments) |
 | 3 | Port not found / no process listening |
 | 4 | Permission denied |
 | 5 | Unsupported platform / required tool missing |
 | 70 | Internal error |
+| 130 | Aborted (Ctrl+C) |
 
-See [docs/EXIT-CODES.md](docs/EXIT-CODES.md) for the full contract.
+See [docs/EXIT-CODES.md](https://github.com/alimalikali/pup-portman/blob/main/docs/EXIT-CODES.md) for the full contract.
 
 ## How it works
 
@@ -99,7 +107,7 @@ See [docs/EXIT-CODES.md](docs/EXIT-CODES.md) for the full contract.
 | Linux | `ss -tlnp` + `/proc/<pid>/comm` |
 | Windows | `netstat -ano` + `tasklist /FI "PID eq <pid>"` |
 
-All shell calls go through `execFile(file, args[])` — never string concatenation. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layered design.
+All shell calls go through `execFile(file, args[])` — never string concatenation. See [docs/ARCHITECTURE.md](https://github.com/alimalikali/pup-portman/blob/main/docs/ARCHITECTURE.md) for the layered design.
 
 ## Why zero dependencies?
 

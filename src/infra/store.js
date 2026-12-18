@@ -124,15 +124,23 @@ export class ProjectStore {
     const deadline = Date.now() + STORE_LOCK_TIMEOUT_MS
     /** @type {import('node:fs/promises').FileHandle | null} */
     let handle = null
+    /** @type {import('node:fs').Stats | null} */
+    let heldInfo = null
     while (!handle) {
       try {
         handle = await open(lockPath, 'wx', FILE_MODE)
+        heldInfo = await handle.stat()
       } catch (err) {
         if (/** @type {NodeJS.ErrnoException} */ (err).code !== 'EEXIST') throw err
         try {
           const info = await stat(lockPath)
           if (Date.now() - info.mtimeMs > STORE_LOCK_STALE_MS) {
-            await rm(lockPath, { force: true })
+            // Re-stat right before removing: only delete the exact inode we
+            // judged stale, never a fresh lock another process just created.
+            const again = await stat(lockPath).catch(() => null)
+            if (again && again.ino === info.ino && again.mtimeMs === info.mtimeMs) {
+              await rm(lockPath, { force: true })
+            }
             continue
           }
         } catch (statErr) {
@@ -154,7 +162,11 @@ export class ProjectStore {
       return await operation()
     } finally {
       await handle.close().catch(() => {})
-      await rm(lockPath, { force: true }).catch(() => {})
+      // Only remove the lock if it is still the file we created.
+      const now = await stat(lockPath).catch(() => null)
+      if (now && heldInfo && now.ino === heldInfo.ino) {
+        await rm(lockPath, { force: true }).catch(() => {})
+      }
     }
   }
 }
