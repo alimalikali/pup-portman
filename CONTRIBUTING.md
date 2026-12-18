@@ -5,7 +5,7 @@ Thanks for considering a contribution. pup-portman aims to be a small, focused, 
 ## Setup
 
 ```sh
-git clone https://github.com/alimalik/pup-portman
+git clone https://github.com/alimalikali/pup-portman
 cd pup-portman
 npm install
 ```

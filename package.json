@@ -52,12 +52,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/alimalik/pup-portman.git"
+    "url": "git+https://github.com/alimalikali/pup-portman.git"
   },
   "bugs": {
-    "url": "https://github.com/alimalik/pup-portman/issues"
+    "url": "https://github.com/alimalikali/pup-portman/issues"
   },
-  "homepage": "https://github.com/alimalik/pup-portman#readme",
+  "homepage": "https://github.com/alimalikali/pup-portman#readme",
   "publishConfig": {
     "access": "public",
     "provenance": true
