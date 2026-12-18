@@ -61,6 +61,32 @@ async function enrichFromProc(entries) {
       const cmdline = raw.split('\0').filter(Boolean).join(' ')
       if (cmdline.length > 0) e.cmdline = cmdline
     } catch (_) { /* ignore */ }
+    if (!e.user) {
+      try {
+        const status = await readFile(`/proc/${e.pid}/status`, 'utf8')
+        const uid = /^Uid:\s+(\d+)/m.exec(status)?.[1]
+        if (uid) e.user = (await users()).get(Number(uid)) ?? uid
+      } catch (_) { /* ignore */ }
+    }
   }))
   return entries
+}
+
+/**
+ * uid -> username from /etc/passwd, read once per process.
+ * @returns {Promise<Map<number, string>>}
+ */
+let usersCache = null
+async function users() {
+  if (usersCache) return usersCache
+  const map = new Map()
+  try {
+    const passwd = await readFile('/etc/passwd', 'utf8')
+    for (const line of passwd.split('\n')) {
+      const [name, , uid] = line.split(':')
+      if (name && uid) map.set(Number(uid), name)
+    }
+  } catch (_) { /* no passwd: fall back to numeric uid */ }
+  usersCache = map
+  return map
 }

@@ -43,21 +43,24 @@ export function formatList(occupied, saved, opts = {}) {
   const rows = []
   for (const p of sorted) {
     const savedEntry = saved.find((e) => e.port === p.port)
+    const unknown = p.pid == null
     const label = savedEntry ? c.cyan(sanitizeText(savedEntry.name)) : c.dim('—')
     rows.push([
-      c.yellow('●'),
-      String(p.port),
-      truncate(sanitizeText(p.command), maxCmd),
-      p.pid == null ? c.yellow('unknown') : String(p.pid),
+      unknown ? c.yellow('●') : c.green('●'),
+      c.bold(String(p.port)),
+      unknown ? c.yellow('unknown') : truncate(sanitizeText(p.command), maxCmd),
+      unknown ? c.yellow('?') : String(p.pid),
+      p.user ? c.dim(sanitizeText(p.user)) : '',
       label
     ])
   }
   const freeSaved = saved.filter((e) => !occupiedPorts.has(e.port)).sort((a, b) => a.port - b.port)
   for (const e of freeSaved) {
     rows.push([
-      c.green('○'),
+      c.blue('○'),
       String(e.port),
       c.dim('— free —'),
+      '',
       '',
       c.cyan(sanitizeText(e.name))
     ])
@@ -68,12 +71,13 @@ export function formatList(occupied, saved, opts = {}) {
   }
 
   const table = renderTable(
-    ['', 'PORT', 'PROCESS', 'PID', 'NAME'],
+    ['', 'PORT', 'PROCESS', 'PID', 'USER', 'NAME'],
     rows,
     { headerTransform: (h) => c.dim(h) }
   )
-  const legend = c.dim('  ● listening    ○ saved, free')
-  return table.split('\n').map((l) => '  ' + l).join('\n') + '\n' + legend
+  const legend = c.dim('  ● listening (green = owned, yellow = pid hidden)   ○ saved, free')
+  const count = c.dim(`  ${occupied.length} listening, ${saved.length} saved`)
+  return table.split('\n').map((l) => '  ' + l).join('\n') + '\n' + legend + '\n' + count
 }
 
 /**
