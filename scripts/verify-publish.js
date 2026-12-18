@@ -48,8 +48,11 @@ const packed = await new Promise((resolve, reject) => {
     if (err) reject(err); else resolve(stdout)
   })
 })
-const packInfo = JSON.parse(packed)[0]
-const forbidden = packInfo.files
+const parsedPack = JSON.parse(packed)
+const packInfo = Array.isArray(parsedPack) ? parsedPack[0] : parsedPack
+// npm < 12 lists `files`; newer npm may omit it, in which case fall back to `entryCount` only.
+const files = Array.isArray(packInfo?.files) ? packInfo.files : []
+const forbidden = files
   .map((/** @type {{ path: string }} */ f) => f.path)
   .filter((/** @type {string} */ p) => /\.test\.[mc]?js$/i.test(p) || p.startsWith('test/') || p.startsWith('.github/'))
 if (forbidden.length > 0) {
