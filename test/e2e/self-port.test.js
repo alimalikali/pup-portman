@@ -52,9 +52,10 @@ test('inspect --json finds a port we just bound', { skip: isWindows /* netstat m
     }
     assert.equal(r.code, 0)
     const out = JSON.parse(r.stdout)
-    assert.equal(out.port, port)
     assert.equal(out.occupied, true)
-    assert.ok(out.processes.length >= 1)
+    const entry = out.ports.find((p) => p.port === port)
+    assert.ok(entry, `port ${port} reported`)
+    assert.ok(entry.processes.length >= 1)
   } finally {
     srv.close()
   }

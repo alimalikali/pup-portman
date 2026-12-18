@@ -34,7 +34,7 @@ test('--help prints USAGE block', async () => {
   const r = await run(['--help'])
   assert.equal(r.code, 0)
   assert.match(r.stdout, /USAGE/)
-  assert.match(r.stdout, /pup-portman <port>/)
+  assert.match(r.stdout, /pup-portman <ports?\.\.\.>/)
 })
 
 test('no args => help + exit 2', async () => {
