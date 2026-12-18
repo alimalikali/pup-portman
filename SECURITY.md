@@ -12,7 +12,7 @@
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
 Use **GitHub Security Advisories** to privately report a vulnerability:
-<https://github.com/alimalik/pup-portman/security/advisories/new>
+<https://github.com/alimalikali/pup-portman/security/advisories/new>
 
 You should expect an initial response within 72 hours. If a fix is required, a coordinated release will follow under SemVer with a CVE assigned where applicable.
 
